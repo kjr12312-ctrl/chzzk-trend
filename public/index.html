@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>치지직 버츄얼 트렌드 대시보드</title>
+
+  <!-- React 18 and Babel CDN -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    /* 기본 스타일 설정 */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, #0D0B1A 0%, #1A1730 50%, #0D0B1A 100%);
+      color: #e0e0e0;
+      line-height: 1.5;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* 배경 스파클 효과 */
+    body::before {
+      content: '';
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background:
+        radial-gradient(circle at 20% 50%, rgba(155, 89, 182, 0.1) 0%, transparent 50%),
+        radial-gradient(circle at 80% 80%, rgba(233, 30, 99, 0.1) 0%, transparent 50%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    #root {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* 헤더 스타일 */
+    .header {
+      background: rgba(13, 11, 26, 0.95);
+      border-bottom: 1px solid rgba(155, 89, 182, 0.3);
+      padding: 24px 40px;
+      backdrop-filter: blur(10px);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+    }
+
+    .header-content {
+      max-width: 1600px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .header-title {
+      font-size: 32px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      background: linear-gradient(90deg, #9B59B6 0%, #E91E63 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 4px;
+    }
+
+    .header-subtitle {
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.5);
+      letter-spacing: 0.5px;
+    }
+
+    /* 상단 통계 바 */
+    .stats-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      margin: 20px 0 0 0;
+      padding: 16px 0;
+      border-top: 1px solid rgba(155, 89, 182, 0.2);
+    }
+
+    .stat-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.5);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .stat-value {
+      font-size: 18px;
+      font-weight: 700;
+      background: linear-gradient(90deg, #9B59B6, #E91E63);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    /* 에이전시 필터 탭 */
+    .agency-filter {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 16px;
+    }
+
+    .agency-btn {
+      padding: 8px 16px;
+      border: 2px solid;
+      background: rgba(255, 255, 255, 0.05);
+      color: rgba(255, 255, 255, 0.7);
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+      transition: all 0.3s ease;
+      white-space: nowrap;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .agency-btn::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 100%;
+      height: 100%;
+      background: currentColor;
+      opacity: 0.1;
+      transition: left 0.3s ease;
+      z-index: -1;
+    }
+
+    .agency-btn:hover {
+      transform: translateY(-2px);
+    }
+
+    .agency-btn:hover::before {
+      left: 0;
+    }
+
+    .agency-btn.active {
+      color: white;
+      font-weight: 600;
+      box-shadow: 0 0 20px currentColor;
+    }
+
+    /* 에이전시별 색상 */
+    .agency-btn.stellive { border-color: #9B59B6; color: #9B59B6; }
+    .agency-btn.stellive.active { background: #9B59B6; color: white; }
+
+    .agency-btn.isekaiidol { border-color: #3498DB; color: #3498DB; }
+    .agency-btn.isekaiidol.active { background: #3498DB; color: white; }
+
+    .agency-btn.karon { border-color: #2ECC71; color: #2ECC71; }
+    .agency-btn.karon.active { background: #2ECC71; color: white; }
+
+    .agency-btn.grimpro { border-color: #E67E22; color: #E67E22; }
+    .agency-btn.grimpro.active { background: #E67E22; color: white; }
+
+    .agency-btn.aesther { border-color: #E91E63; color: #E91E63; }
+    .agency-btn.aesther.active { background: #E91E63; color: white; }
+
+    .agency-btn.independent { border-color: #95A5A6; color: #95A5A6; }
+    .agency-btn.independent.active { background: #95A5A6; color: white; }
+
+    /* 메인 컨테이너 */
+    .main-container {
+      max-width: 1600px;
+      margin: 0 auto;
+      padding: 40px;
+      width: 100%;
+      flex: 1;
+    }
+
+    /* 콘텐츠 그리드 */
+    .content-grid {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 32px;
+      margin-top: 20px;
+    }
+
+    /* 실시간 인기 키워드 패널 */
+    .keywords-panel {
+      background: rgba(26, 23, 48, 0.6);
+      border: 1px solid rgba(155, 89, 182, 0.2);
+      border-radius: 16px;
+      padding: 24px;
+      height: fit-content;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 8px 32px rgba(155, 89, 182, 0.1);
+      position: sticky;
+      top: 240px;
+    }
+
+    .panel-title {
+      font-size: 16px;
+      font-weight: 700;
+      background: linear-gradient(90deg, #9B59B6, #E91E63);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(155, 89, 182, 0.2);
+    }
+
+    .keywords-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .keyword-item {
+      padding: 12px 14px;
+      background: rgba(155, 89, 182, 0.08);
+      border: 1px solid rgba(155, 89, 182, 0.15);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.25s ease;
+      border-left: 4px solid transparent;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .keyword-item:hover {
+      background: rgba(155, 89, 182, 0.15);
+      border-color: rgba(155, 89, 182, 0.3);
+      transform: translateX(4px);
+    }
+
+    .keyword-item.active {
+      background: linear-gradient(90deg, rgba(155, 89, 182, 0.2), rgba(233, 30, 99, 0.1));
+      border-color: #E91E63;
+      border-left-color: #E91E63;
+      box-shadow: 0 0 20px rgba(233, 30, 99, 0.2);
+    }
+
+    .keyword-rank {
+      font-weight: 700;
+      color: #E91E63;
+      min-width: 28px;
+      font-size: 13px;
+    }
+
+    .keyword-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .keyword-name {
+      font-weight: 600;
+      font-size: 14px;
+      color: #ffffff;
+      margin-bottom: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .keyword-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.5);
+    }
+
+    .keyword-trend {
+      margin-left: auto;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    /* 라이브 방송 섹션 */
+    .streams-section {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 24px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(155, 89, 182, 0.2);
+    }
+
+    .section-title {
+      font-size: 20px;
+      font-weight: 700;
+      background: linear-gradient(90deg, #9B59B6, #E91E63);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .section-subtitle {
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.5);
+      margin-left: auto;
+    }
+
+    /* 방송 카드 그리드 */
+    .streams-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 24px;
+    }
+
+    .stream-card {
+      background: rgba(26, 23, 48, 0.6);
+      border: 1px solid rgba(155, 89, 182, 0.15);
+      border-radius: 12px;
+      overflow: hidden;
+      transition: all 0.3s ease;
+      cursor: pointer;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 8px 32px rgba(155, 89, 182, 0.08);
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      border-left: 5px solid;
+    }
+
+    .stream-card:hover {
+      transform: translateY(-8px);
+      box-shadow: 0 16px 48px rgba(233, 30, 99, 0.2);
+      border-color: rgba(155, 89, 182, 0.4);
+    }
+
+    /* 에이전시별 왼쪽 보더 색상 */
+    .stream-card.stellive { border-left-color: #9B59B6; }
+    .stream-card.isekaiidol { border-left-color: #3498DB; }
+    .stream-card.karon { border-left-color: #2ECC71; }
+    .stream-card.grimpro { border-left-color: #E67E22; }
+    .stream-card.aesther { border-left-color: #E91E63; }
+    .stream-card.independent { border-left-color: #95A5A6; }
+
+    /* 에이전시 배지 */
+    .agency-badge {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      padding: 4px 10px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      z-index: 10;
+      color: white;
+    }
+
+    .agency-badge.stellive { background: #9B59B6; }
+    .agency-badge.isekaiidol { background: #3498DB; }
+    .agency-badge.karon { background: #2ECC71; }
+    .agency-badge.grimpro { background: #E67E22; }
+    .agency-badge.aesther { background: #E91E63; }
+    .agency-badge.independent { background: #95A5A6; }
+
+    .stream-thumbnail {
+      width: 100%;
+      height: 160px;
+      background: linear-gradient(135deg, rgba(155, 89, 182, 0.15) 0%, rgba(233, 30, 99, 0.1) 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 56px;
+      position: relative;
+      overflow: hidden;
+      border-bottom: 1px solid rgba(155, 89, 182, 0.1);
+    }
+
+    .stream-thumbnail::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: linear-gradient(45deg, transparent 30%, rgba(233, 30, 99, 0.1) 50%, transparent 70%);
+      animation: shimmer 3s infinite;
+    }
+
+    @keyframes shimmer {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
+    }
+
+    .stream-live-badge {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: rgba(255, 0, 0, 0.9);
+      color: white;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 4px 12px rgba(255, 0, 0, 0.4);
+    }
+
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      background: #ff4444;
+      border-radius: 50%;
+      animation: pulse 1.5s infinite;
+      box-shadow: 0 0 6px rgba(255, 68, 68, 0.8);
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    .stream-content {
+      padding: 16px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .stream-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #ffffff;
+      margin-bottom: 10px;
+      line-height: 1.4;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      word-break: keep-all;
+    }
+
+    .stream-streamer {
+      font-size: 12px;
+      color: #E91E63;
+      font-weight: 500;
+      margin-bottom: 8px;
+    }
+
+    .stream-game {
+      display: inline-block;
+      font-size: 10px;
+      background: rgba(155, 89, 182, 0.2);
+      color: #9B59B6;
+      padding: 4px 10px;
+      border-radius: 6px;
+      margin-bottom: 12px;
+      width: fit-content;
+      font-weight: 500;
+    }
+
+    .stream-stats {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: auto;
+      padding-top: 12px;
+      border-top: 1px solid rgba(155, 89, 182, 0.1);
+      font-size: 12px;
+    }
+
+    .stat {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: rgba(255, 255, 255, 0.7);
+    }
+
+    .stat-icon {
+      font-size: 16px;
+    }
+
+    /* 빈 상태 */
+    .empty-state {
+      grid-column: 1 / -1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 60px 20px;
+      text-align: center;
+      color: rgba(255, 255, 255, 0.4);
+    }
+
+    .empty-icon {
+      font-size: 64px;
+      margin-bottom: 16px;
+      opacity: 0.5;
+      animation: float 3s ease-in-out infinite;
+    }
+
+    @keyframes float {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-10px); }
+    }
+
+    .empty-text {
+      font-size: 16px;
+      margin-bottom: 8px;
+    }
+
+    .empty-subtext {
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.3);
+    }
+
+    /* 푸터 */
+    .footer {
+      background: rgba(13, 11, 26, 0.8);
+      border-top: 1px solid rgba(155, 89, 182, 0.2);
+      padding: 20px 40px;
+      text-align: center;
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.4);
+      margin-top: auto;
+    }
+
+    /* 반응형 디자인 */
+    @media (max-width: 1200px) {
+      .content-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .keywords-panel {
+        position: relative;
+        top: 0;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .header {
+        padding: 16px 20px;
+      }
+
+      .main-container {
+        padding: 20px;
+      }
+
+      .header-content {
+        flex-direction: column;
+        gap: 12px;
+        align-items: flex-start;
+      }
+
+      .header-title {
+        font-size: 24px;
+      }
+
+      .agency-filter {
+        width: 100%;
+      }
+
+      .streams-grid {
+        grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+        gap: 16px;
+      }
+
+      .stats-bar {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    /* 스크롤바 스타일 */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: rgba(155, 89, 182, 0.3);
+      border-radius: 4px;
+      transition: background 0.2s ease;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(155, 89, 182, 0.5);
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    /**
+     * 치지직 버츄얼 트렌드 대시보드 - React 컴포넌트
+     * collector.py가 생성한 data.json에서 실시간 데이터를 로드합니다.
+     */
+
+    // 에이전시 정보
+    const AGENCIES = {
+      stellive: { name: '스텔라이브', color: '#9B59B6' },
+      isekaiidol: { name: '이세계아이돌', color: '#3498DB' },
+      karon: { name: '카론', color: '#2ECC71' },
+      grimpro: { name: '그림프로덕션', color: '#E67E22' },
+      aesther: { name: 'AESTHER', color: '#E91E63' },
+      independent: { name: '개인세', color: '#95A5A6' }
+    };
+
+    // 카테고리별 이모지 매핑
+    const GAME_EMOJIS = {
+      'talk': '💬', 'Just Chatting': '💬', '저스트채팅': '💬',
+      '발로란트': '🎯', 'VALORANT': '🎯',
+      '리그오브레전드': '🎮', 'League of Legends': '🎮',
+      '마인크래프트': '⛏️', 'Minecraft': '⛏️',
+      '원신': '🌟', 'Genshin Impact': '🌟',
+      '몬스터 헌터: 월드': '🐉', '몬스터헌터': '🐉',
+      '포탈 2': '🌀', 'Portal 2': '🌀',
+      'ASMR': '🎧', '노래방송': '🎵',
+    };
+
+    function getGameEmoji(game) {
+      if (!game) return '🎮';
+      for (const [key, emoji] of Object.entries(GAME_EMOJIS)) {
+        if (game.toLowerCase().includes(key.toLowerCase())) return emoji;
+      }
+      return '🎮';
+    }
+
+    // 트렌드 표시 변환
+    function getTrendDisplay(trend) {
+      switch(trend) {
+        case '급상승': return { icon: '🔥', label: '급상승', color: '#ff4444' };
+        case '하락': return { icon: '🔽', label: '하락', color: '#3498db' };
+        default: return { icon: '➡️', label: '유지', color: '#95a5a6' };
+      }
+    }
+
+    function VTuberDashboard() {
+      const [selectedAgency, setSelectedAgency] = React.useState('all');
+      const [selectedKeyword, setSelectedKeyword] = React.useState(null);
+      const [streams, setStreams] = React.useState([]);
+      const [keywords, setKeywords] = React.useState([]);
+      const [stats, setStats] = React.useState({ totalStreams: 0, totalViewers: 0, totalKeywords: 0 });
+      const [lastUpdated, setLastUpdated] = React.useState(null);
+      const [loading, setLoading] = React.useState(true);
+      const [error, setError] = React.useState(null);
+
+      // Notion API에서 실시간 데이터 로드 (Vercel: /api/data, 로컬: ./data.json 폴백)
+      React.useEffect(() => {
+        async function loadData() {
+          try {
+            setLoading(true);
+            let response;
+            try {
+              response = await fetch('/api/data');
+              if (!response.ok) throw new Error('API unavailable');
+            } catch {
+              response = await fetch('./data.json');
+            }
+            if (!response.ok) throw new Error('데이터를 불러올 수 없습니다. collector.py를 실행하거나 Vercel 환경 변수를 확인하세요.');
+            const data = await response.json();
+
+            setStreams(data.streams || []);
+            setKeywords(data.keywords || []);
+            setStats(data.stats || { totalStreams: 0, totalViewers: 0, totalKeywords: 0 });
+            setLastUpdated(data.lastUpdated ? new Date(data.lastUpdated) : null);
+            setError(null);
+          } catch (err) {
+            setError(err.message);
+          } finally {
+            setLoading(false);
+          }
+        }
+        loadData();
+
+        // 30초마다 자동 새로고침
+        const interval = setInterval(loadData, 30000);
+        return () => clearInterval(interval);
+      }, []);
+
+      // 필터링된 스트림
+      const filteredStreams = streams
+        .filter(stream => selectedAgency === 'all' || stream.agency === selectedAgency)
+        .sort((a, b) => b.viewers - a.viewers);
+
+      // 총 시청자 수
+      const totalViewers = filteredStreams.reduce((sum, stream) => sum + stream.viewers, 0);
+
+      // 가장 핫한 소속사
+      const hottestAgency = React.useMemo(() => {
+        if (streams.length === 0) return '-';
+        const agencyCounts = {};
+        streams.forEach(stream => {
+          agencyCounts[stream.agency] = (agencyCounts[stream.agency] || 0) + stream.viewers;
+        });
+        const entries = Object.entries(agencyCounts);
+        if (entries.length === 0) return '-';
+        const highest = entries.reduce((a, b) => a[1] > b[1] ? a : b);
+        return AGENCIES[highest[0]]?.name || highest[0];
+      }, [streams]);
+
+      // 시간 포맷
+      const formatTime = (date) => {
+        if (!date) return '-';
+        return date.toLocaleString('ko-KR', {
+          month: 'long', day: 'numeric',
+          hour: '2-digit', minute: '2-digit'
+        });
+      };
+
+      const handleKeywordClick = (keyword) => {
+        setSelectedKeyword(selectedKeyword === keyword.name ? null : keyword.name);
+      };
+
+      const handleStreamClick = (stream) => {
+        if (stream.liveUrl) {
+          window.open(stream.liveUrl, '_blank');
+        }
+      };
+
+      // 로딩 화면
+      if (loading) {
+        return (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', flexDirection: 'column', gap: '16px' }}>
+            <div style={{ fontSize: '48px', animation: 'pulse 1.5s infinite' }}>🌟</div>
+            <div style={{ fontSize: '18px', color: 'rgba(255,255,255,0.7)' }}>데이터를 불러오는 중...</div>
+          </div>
+        );
+      }
+
+      // 에러 화면
+      if (error) {
+        return (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', flexDirection: 'column', gap: '16px', padding: '40px' }}>
+            <div style={{ fontSize: '48px' }}>⚠️</div>
+            <div style={{ fontSize: '18px', color: '#E91E63', textAlign: 'center' }}>{error}</div>
+            <div style={{ fontSize: '14px', color: 'rgba(255,255,255,0.5)', textAlign: 'center', maxWidth: '500px', lineHeight: '1.8' }}>
+              1. collector.py를 실행하여 data.json을 생성하세요<br/>
+              2. python server.py로 로컬 서버를 시작하세요<br/>
+              3. http://localhost:8080 에서 대시보드를 확인하세요
+            </div>
+          </div>
+        );
+      }
+
+      return (
+        <>
+          {/* 헤더 */}
+          <header className="header">
+            <div className="header-content">
+              <div>
+                <div className="header-title">
+                  <span>🌟</span>
+                  <span>치지직 버츄얼 트렌드</span>
+                </div>
+                <div className="header-subtitle">
+                  실시간 버츄얼 스트리머 방송 현황 {lastUpdated && `• 마지막 업데이트: ${formatTime(lastUpdated)}`}
+                </div>
+              </div>
+            </div>
+
+            {/* 상단 통계 바 */}
+            <div className="stats-bar">
+              <div className="stat-item">
+                <span className="stat-label">방송 중인 버튜버</span>
+                <span className="stat-value">{filteredStreams.length}</span>
+              </div>
+              <div className="stat-item">
+                <span className="stat-label">총 시청자 수</span>
+                <span className="stat-value">{totalViewers.toLocaleString()}</span>
+              </div>
+              <div className="stat-item">
+                <span className="stat-label">가장 핫한 소속사</span>
+                <span className="stat-value">{hottestAgency}</span>
+              </div>
+              <div className="stat-item">
+                <span className="stat-label">실시간 인기 키워드</span>
+                <span className="stat-value">{keywords.length > 0 ? keywords[0].name : '-'}</span>
+              </div>
+            </div>
+
+            {/* 에이전시 필터 탭 */}
+            <div className="agency-filter">
+              <button
+                className={`agency-btn ${selectedAgency === 'all' ? 'active' : ''}`}
+                onClick={() => setSelectedAgency('all')}
+                style={{
+                  borderColor: selectedAgency === 'all' ? '#9B59B6' : 'rgba(155, 89, 182, 0.3)',
+                  color: selectedAgency === 'all' ? '#9B59B6' : 'rgba(255, 255, 255, 0.6)'
+                }}
+              >
+                전체
+              </button>
+              {Object.entries(AGENCIES).map(([key, agency]) => {
+                const count = streams.filter(s => s.agency === key).length;
+                if (count === 0 && key !== 'stellive') return null;
+                return (
+                  <button
+                    key={key}
+                    className={`agency-btn ${key} ${selectedAgency === key ? 'active' : ''}`}
+                    onClick={() => setSelectedAgency(key)}
+                  >
+                    {agency.name} ({count})
+                  </button>
+                );
+              })}
+            </div>
+          </header>
+
+          {/* 메인 콘텐츠 */}
+          <main className="main-container">
+            <div className="content-grid">
+              {/* 왼쪽 패널 - 실시간 인기 키워드 */}
+              <aside className="keywords-panel">
+                <div className="panel-title">
+                  <span>🔥</span>
+                  <span>실시간 인기 키워드</span>
+                </div>
+                <div className="keywords-list">
+                  {keywords.length > 0 ? keywords.map((keyword, index) => {
+                    const trend = getTrendDisplay(keyword.trend);
+                    return (
+                      <div
+                        key={keyword.id}
+                        className={`keyword-item ${selectedKeyword === keyword.name ? 'active' : ''}`}
+                        onClick={() => handleKeywordClick(keyword)}
+                      >
+                        <span className="keyword-rank">#{index + 1}</span>
+                        <div className="keyword-info">
+                          <div className="keyword-name">{keyword.name}</div>
+                          <div className="keyword-meta">
+                            <span>{keyword.mentions}</span>
+                            <span>언급</span>
+                            {keyword.relatedStreamers > 0 && (
+                              <span style={{marginLeft: '4px', color: 'rgba(255,255,255,0.3)'}}>
+                                | {keyword.relatedStreamers}명
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="keyword-trend" style={{color: trend.color}}>
+                          {trend.icon}{trend.label}
+                        </div>
+                      </div>
+                    );
+                  }) : (
+                    <div style={{textAlign: 'center', padding: '20px', color: 'rgba(255,255,255,0.4)', fontSize: '13px'}}>
+                      키워드 데이터가 없습니다
+                    </div>
+                  )}
+                </div>
+              </aside>
+
+              {/* 오른쪽 패널 - 라이브 방송 */}
+              <section className="streams-section">
+                <div className="section-header">
+                  <h2 className="section-title">🎥 라이브 방송</h2>
+                  <span className="section-subtitle">
+                    {selectedAgency === 'all' ? '전체' : AGENCIES[selectedAgency]?.name} ({filteredStreams.length})
+                  </span>
+                </div>
+
+                {filteredStreams.length > 0 ? (
+                  <div className="streams-grid">
+                    {filteredStreams.map(stream => {
+                      const emoji = getGameEmoji(stream.game);
+                      const hasThumbnail = stream.thumbnailUrl && !stream.thumbnailUrl.includes('{type}');
+                      const thumbnailSrc = stream.thumbnailUrl
+                        ? stream.thumbnailUrl.replace('{type}', '480')
+                        : null;
+
+                      return (
+                        <div
+                          key={stream.id}
+                          className={`stream-card ${stream.agency}`}
+                          onClick={() => handleStreamClick(stream)}
+                          style={{cursor: stream.liveUrl ? 'pointer' : 'default'}}
+                        >
+                          <div className="stream-thumbnail" style={
+                            thumbnailSrc ? {
+                              backgroundImage: `url(${thumbnailSrc})`,
+                              backgroundSize: 'cover',
+                              backgroundPosition: 'center'
+                            } : {}
+                          }>
+                            {!thumbnailSrc && <span>{emoji}</span>}
+                            <div className={`agency-badge ${stream.agency}`}>
+                              {AGENCIES[stream.agency]?.name || stream.agency}
+                            </div>
+                            <div className="stream-live-badge">
+                              <div className="live-dot"></div>
+                              <span>LIVE</span>
+                            </div>
+                          </div>
+                          <div className="stream-content">
+                            <h3 className="stream-title">{stream.title}</h3>
+                            <div className="stream-streamer">@{stream.streamer}</div>
+                            {stream.game && <div className="stream-game">{emoji} {stream.game}</div>}
+                            <div className="stream-stats">
+                              <div className="stat">
+                                <span className="stat-icon">👁️</span>
+                                <span>{stream.viewers.toLocaleString()} 시청</span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="empty-state">
+                    <div className="empty-icon">🔍</div>
+                    <div className="empty-text">
+                      {streams.length === 0
+                        ? '수집된 방송 데이터가 없습니다'
+                        : '해당 소속사의 방송이 없습니다'}
+                    </div>
+                    <div className="empty-subtext">
+                      {streams.length === 0
+                        ? 'collector.py를 실행하여 데이터를 수집하세요'
+                        : '다른 소속사를 선택해보세요'}
+                    </div>
+                  </div>
+                )}
+              </section>
+            </div>
+          </main>
+
+          {/* 푸터 */}
+          <footer className="footer">
+            <div>
+              {lastUpdated
+                ? `마지막 수집: ${formatTime(lastUpdated)} • 30초마다 자동 새로고침`
+                : '데이터 수집 대기 중'}
+              {' • '}Made with React
+            </div>
+          </footer>
+        </>
+      );
+    }
+
+    // React 앱 렌더링
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<VTuberDashboard />);
+  </script>
+</body>
+</html>
