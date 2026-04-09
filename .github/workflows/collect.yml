@@ -1,0 +1,30 @@
+name: Chzzk VTuber 데이터 수집
+
+on:
+  schedule:
+    # 25분마다 실행 (GitHub Actions 최소 단위는 5분)
+    # cron은 정확한 "25분마다"를 지원하지 않으므로, 시간당 0/25/50분에 실행
+    - cron: '0,25,50 * * * *'
+  workflow_dispatch:  # 수동 실행도 가능
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: 저장소 체크아웃
+        uses: actions/checkout@v4
+
+      - name: Python 설정
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 패키지 설치
+        run: pip install requests python-dotenv
+
+      - name: 수집기 실행
+        env:
+          NOTION_API_KEY: ${{ secrets.NOTION_API_KEY }}
+        run: python collector.py
